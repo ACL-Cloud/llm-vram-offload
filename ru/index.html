@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Калькулятор выгрузки LLM из VRAM: делим модель между GPU, RAM и диском</title>
+<meta name="description" content="Запустите локальную LLM, которая больше вашей VRAM. Расчёт разделения между GPU, RAM и диском, настройки llama.cpp (-ngl, --n-cpu-moe) и Ollama, размер swap и честная оценка скорости в токенах/с.">
+<link rel="canonical" href="https://acl-cloud.github.io/llm-vram-offload/ru/">
+<link rel="alternate" hreflang="en" href="https://acl-cloud.github.io/llm-vram-offload/">
+<link rel="alternate" hreflang="fr" href="https://acl-cloud.github.io/llm-vram-offload/fr/">
+<link rel="alternate" hreflang="de" href="https://acl-cloud.github.io/llm-vram-offload/de/">
+<link rel="alternate" hreflang="es" href="https://acl-cloud.github.io/llm-vram-offload/es/">
+<link rel="alternate" hreflang="it" href="https://acl-cloud.github.io/llm-vram-offload/it/">
+<link rel="alternate" hreflang="pt" href="https://acl-cloud.github.io/llm-vram-offload/pt/">
+<link rel="alternate" hreflang="ru" href="https://acl-cloud.github.io/llm-vram-offload/ru/">
+<link rel="alternate" hreflang="x-default" href="https://acl-cloud.github.io/llm-vram-offload/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Калькулятор выгрузки LLM из VRAM">
+<meta property="og:description" content="Запустите локальную LLM, которая больше вашей VRAM. Расчёт разделения между GPU, RAM и диском, настройки llama.cpp (-ngl, --n-cpu-moe) и Ollama, размер swap и честная оценка скорости в токенах/с.">
+<meta property="og:url" content="https://acl-cloud.github.io/llm-vram-offload/ru/">
+<meta property="og:image" content="https://acl-cloud.github.io/llm-vram-offload/docs/screenshot.png">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="it_IT">
+<meta property="og:locale:alternate" content="pt_PT">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='3' width='14' height='3' rx='1' fill='%23266ec4'/%3E%3Crect x='1' y='7' width='9' height='3' rx='1' fill='%23266ec4' opacity='.6'/%3E%3Crect x='1' y='11' width='5' height='3' rx='1' fill='%23266ec4' opacity='.35'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../style.css">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Калькулятор выгрузки LLM из VRAM","description":"Запустите локальную LLM, которая больше вашей VRAM. Расчёт разделения между GPU, RAM и диском, настройки llama.cpp (-ngl, --n-cpu-moe) и Ollama, размер swap и честная оценка скорости в токенах/с.","url":"https://acl-cloud.github.io/llm-vram-offload/ru/","inLanguage":"ru","applicationCategory":"DeveloperApplication","operatingSystem":"Web browser, Linux, macOS, Windows","license":"https://opensource.org/licenses/MIT","codeRepository":"https://github.com/acl-cloud/llm-vram-offload","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"publisher":{"@type":"Organization","name":"ACLClouds","url":"https://aclclouds.com/"},"dateModified":"2026-12-08"},{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"ru","mainEntity":[{"@type":"Question","name":"Можно ли запустить модель больше моей VRAM?","acceptedAnswer":{"@type":"Answer","text":"Да. llama.cpp и Ollama держат часть модели в VRAM, а остальное выполняют на CPU из оперативной памяти. Скорость падает, потому что RAM в 10–20 раз медленнее VRAM, но модель mixture of experts вроде gpt-oss 120B всё равно выдаёт около 27–41 токенов/с на карте с 24 GB и 64 GB DDR5, если в RAM вынести только её экспертов."}},{"@type":"Question","name":"Можно ли запустить модель больше моей RAM?","acceptedAnswer":{"@type":"Answer","text":"Да, с диска и медленно. llama.cpp отображает файл модели в память, поэтому часть, которая не помещается в RAM, перечитывается с SSD на каждом токене. Для DeepSeek-R1 671B со 128 GB RAM и NVMe SSD оценка — 0,19–0,62 токенов/с. Swap нужен только для памяти, не связанной с файлом; калькулятор подскажет, сколько добавить."}},{"@type":"Question","name":"Чем -ngl отличается от --n-cpu-moe?","acceptedAnswer":{"@type":"Answer","text":"-ngl задаёт, сколько целых слоёв находится на GPU. --n-cpu-moe N держит в RAM веса экспертов первых N слоёв, а их attention остаётся на GPU. Для MoE-моделей -ngl all вместе с --n-cpu-moe обычно намного быстрее, чем меньший -ngl, потому что каждый токен использует веса attention, но лишь нескольких экспертов."}},{"@type":"Question","name":"Помогает ли квантованный KV-кэш?","acceptedAnswer":{"@type":"Answer","text":"Он уменьшает KV-кэш вдвое (q8_0) или вчетверо (q4_0), освобождая место для дополнительных слоёв на GPU. Для Qwen3 32B с контекстом 32K на карте с 24 GB кэш f16 занимает 8,0 GiB, а q8_0 — 4,3 GiB, и оценка растёт с 7–15 до 19–35 токенов/с. Нужен flash attention; q8_0 почти без потерь, q4_0 сильнее снижает качество."}},{"@type":"Question","name":"Насколько точна оценка токенов/с?","acceptedAnswer":{"@type":"Answer","text":"Это модель на основе пропускной способности, а не бенчмарк: для скорости генерации она обычно ошибается не больше чем в два раза. Она не учитывает обработку промпта, пакетную работу с несколькими пользователями, системы, упирающиеся в PCIe, и процессоры, слишком медленные, чтобы использовать пропускную способность своей RAM. Объёмы памяти для моделей из каталога взяты из настоящих файлов GGUF и гораздо точнее."}},{"@type":"Question","name":"Есть ли версия для командной строки?","acceptedAnswer":{"@type":"Answer","text":"Да: offload.py, один файл на Python без зависимостей. Он делает тот же расчёт, определяет вашу GPU, RAM и диск, разбирает файл GGUF, чтобы взять точные размеры тензоров, и может создать файл подкачки в Linux после подтверждения."}}]}]</script>
+<script type="module" src="../src/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="./">llm-vram-offload</a>
+    <nav class="top-nav">
+      <details class="lang-menu"><summary>Русский</summary>
+        <ul><li><a href="../" hreflang="en" lang="en">English</a></li><li><a href="../fr/" hreflang="fr" lang="fr">Français</a></li><li><a href="../de/" hreflang="de" lang="de">Deutsch</a></li><li><a href="../es/" hreflang="es" lang="es">Español</a></li><li><a href="../it/" hreflang="it" lang="it">Italiano</a></li><li><a href="../pt/" hreflang="pt" lang="pt">Português</a></li><li><a href="./" hreflang="ru" lang="ru" aria-current="page">Русский</a></li></ul>
+      </details>
+      <a href="https://github.com/acl-cloud/llm-vram-offload">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <section class="intro">
+    <h1>Калькулятор выгрузки LLM из VRAM</h1>
+    <p class="lead">Запустите модель, которая больше вашей видеокарты или даже больше оперативной памяти. Выберите модель и свой компьютер: вы получите разделение между VRAM, RAM и диском, настройки llama.cpp и Ollama, нужный объём swap и честную оценку скорости.</p>
+  </section>
+  <div class="tool">
+    <form id="calc" class="panel inputs" novalidate>
+      <fieldset>
+        <legend>Модель</legend>
+        <div class="field"><label for="f-model">Модель</label><select id="f-model"></select></div>
+        <p id="model-info" class="hint num"></p>
+        <div id="custom-fields" class="grid2" hidden>
+          <div class="field"><label for="f-cp">Всего параметров (млрд)</label><input id="f-cp" type="number" inputmode="decimal" min="0.1" max="5000" step="any" required></div>
+          <div class="field"><label for="f-ca">Активных параметров (млрд, MoE)</label><input id="f-ca" type="number" inputmode="decimal" min="0" max="5000" step="any" required></div>
+          <div class="field"><label for="f-cq">Квантование</label><select id="f-cq"></select></div>
+          <div class="field"><label for="f-cl">Слои</label><input id="f-cl" type="number" inputmode="decimal" min="1" max="512" step="1" required></div>
+          <div class="field"><label for="f-ce">Эксперты</label><input id="f-ce" type="number" inputmode="decimal" min="0" max="1024" step="1" required></div>
+          <div class="field"><label for="f-cu">Экспертов на токен</label><input id="f-cu" type="number" inputmode="decimal" min="0" max="64" step="1" required></div>
+          <div class="field"><label for="f-ckh">KV-головы</label><input id="f-ckh" type="number" inputmode="decimal" min="1" max="256" step="1" required></div>
+          <div class="field"><label for="f-chd">Размер головы</label><input id="f-chd" type="number" inputmode="decimal" min="1" max="1024" step="1" required></div>
+          <p class="hint span2">Размеры оценены по числу параметров. Для точных значений запустите offload.py gguf-info на файле.</p>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Компьютер</legend>
+        <div class="field"><label for="f-gpu">GPU</label><select id="f-gpu"></select></div>
+        <div id="gpu-extra" class="grid3">
+          <div class="field"><label for="f-vram">VRAM на одну GPU (ГиБ)</label><input id="f-vram" type="number" inputmode="decimal" min="0" max="1024" step="any" required></div>
+          <div class="field"><label for="f-gpus">Число GPU</label><input id="f-gpus" type="number" inputmode="decimal" min="1" max="16" step="1" required></div>
+          <div class="field"><label for="f-gpubw">Пропускная способность GPU (ГБ/с)</label><input id="f-gpubw" type="number" inputmode="decimal" min="1" max="20000" step="any" required></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label for="f-ram">Оперативная память (ГиБ)</label><input id="f-ram" type="number" inputmode="decimal" min="1" max="16384" step="any" required></div>
+          <div class="field"><label for="f-reserve">Оставить системе и программам (ГиБ)</label><input id="f-reserve" type="number" inputmode="decimal" min="0" max="1024" step="any" required></div>
+        </div>
+        <div class="field"><label for="f-ramtype">Тип RAM</label><select id="f-ramtype"></select></div>
+        <div class="grid2">
+          <div class="field"><label for="f-disk">Свободно на диске (ГиБ)</label><input id="f-disk" type="number" inputmode="decimal" min="0" max="1000000" step="any" required></div>
+          <div class="field"><label for="f-disktype">Диск</label><select id="f-disktype"><option value="nvme">NVMe SSD</option><option value="sata">SATA SSD</option><option value="hdd">Жёсткий диск (HDD)</option></select></div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Запуск</legend>
+        <div class="field"><label for="f-ctx">Длина контекста (токенов)</label><input id="f-ctx" type="number" inputmode="numeric" min="256" max="1048576" step="256" list="ctx-list" required><datalist id="ctx-list"><option value="2048"></option><option value="4096"></option><option value="8192"></option><option value="16384"></option><option value="32768"></option><option value="65536"></option><option value="131072"></option><option value="262144"></option></datalist></div>
+        <div class="field"><span class="label" id="kv-label">Тип KV-кэша</span>
+          <div class="seg-control" role="radiogroup" aria-labelledby="kv-label">
+            <label><input type="radio" name="kv" value="f16"><span>f16</span></label>
+            <label><input type="radio" name="kv" value="q8_0"><span>q8_0</span></label>
+            <label><input type="radio" name="kv" value="q4_0"><span>q4_0</span></label>
+          </div>
+        </div>
+      </fieldset>
+    </form>
+    <section class="panel results" aria-labelledby="results-title" aria-live="polite">
+      <h2 id="results-title" class="visually-hidden">Результат</h2>
+      <p id="verdict" class="verdict" data-tone="ok">…</p>
+      <p class="speed-label">Оценка скорости генерации</p>
+      <p id="speed" class="speed num"></p>
+      <p id="strategy" class="strategy"></p>
+      <p id="ollama-compare" class="hint" hidden></p>
+      <div id="bars" class="bars"></div>
+      <ul class="legend" aria-hidden="true">
+        <li><span class="swatch seg-weights"></span>Веса</li>
+        <li><span class="swatch seg-kv"></span>KV-кэш</li>
+        <li><span class="swatch seg-compute"></span>Буферы вычислений</li>
+        <li><span class="swatch seg-reserve"></span>Резерв</li>
+        <li id="legend-swap"><span class="swatch seg-swap"></span>Файл подкачки</li>
+      </ul>
+      <details class="table-view"><summary>Показать цифры таблицей</summary>
+        <table><thead><tr><th>Часть</th><th>Где</th><th class="num">Размер</th></tr></thead><tbody id="table-body"></tbody></table>
+      </details>
+      <dl id="figures" class="figures"></dl>
+      <ul id="warnings" class="warnings" hidden></ul>
+      <p class="hint">Оценка по пропускной способности памяти, а не бенчмарк. Нижняя граница: полный контекст, осторожная эффективность. Обработка промпта не учитывается.</p>
+      <button type="button" id="share" class="btn">Скопировать ссылку на эту конфигурацию</button>
+    </section>
+  </div>
+  <section class="panel commands" aria-labelledby="cmds-title">
+    <h2 id="cmds-title">Команды</h2>
+    <div class="tabs" role="tablist" aria-labelledby="cmds-title">
+      <button type="button" role="tab" id="t-llama" aria-controls="cmd-llama" aria-selected="true">llama.cpp</button>
+      <button type="button" role="tab" id="t-ollama" aria-controls="cmd-ollama" aria-selected="false" tabindex="-1">Ollama</button>
+      <button type="button" role="tab" id="t-linux" aria-controls="cmd-linux" aria-selected="false" tabindex="-1">Swap: Linux</button>
+      <button type="button" role="tab" id="t-windows" aria-controls="cmd-windows" aria-selected="false" tabindex="-1">Swap: Windows</button>
+      <button type="button" role="tab" id="t-macos" aria-controls="cmd-macos" aria-selected="false" tabindex="-1">Swap: macOS</button>
+    </div>
+    <div id="cmd-llama" role="tabpanel" aria-labelledby="t-llama" tabindex="0"></div>
+    <div id="cmd-ollama" role="tabpanel" aria-labelledby="t-ollama" tabindex="0" hidden></div>
+    <div id="cmd-linux" role="tabpanel" aria-labelledby="t-linux" tabindex="0" hidden></div>
+    <div id="cmd-windows" role="tabpanel" aria-labelledby="t-windows" tabindex="0" hidden></div>
+    <div id="cmd-macos" role="tabpanel" aria-labelledby="t-macos" tabindex="0" hidden></div>
+  </section>
+  <article class="article">
+
+<h2>Как работает выгрузка</h2>
+<p>Трансформер — это стопка одинаковых слоёв. Чтобы выдать один токен, движок один раз читает каждый вес каждого слоя и ещё KV-кэш (память внимания для текущего диалога). Поэтому генерацию ограничивает <strong>пропускная способность памяти</strong>, а не вычисления: каждый токен стоит примерно «прочитанные байты весов», делённые на «байты в секунду, которые выдаёт память».</p>
+<p>llama.cpp и Ollama умеют держать часть слоёв в VRAM, а остальные выполнять на CPU из оперативной памяти. В llama.cpp число слоёв на GPU задаёт <code>-ngl</code> (<code>--n-gpu-layers</code>); выходной слой считается за один, так что модель из 36 слоёв целиком попадает на GPU при <code>-ngl 37</code> или <code>-ngl all</code>. В Ollama за это отвечает параметр <code>num_gpu</code>. Слои выполняются по очереди, поэтому всё решает самая медленная память: GPU читает со скоростью от 300 до 1800 GB/s, двухканальная DDR5 — около 90 GB/s, NVMe SSD — в лучшем случае от 3 до 7 GB/s.</p>
+<h2>Почему MoE-модели так хорошо выгружаются</h2>
+<p>В модели mixture of experts большая часть весов находится в «экспертах», и каждый токен использует лишь несколько из них. У gpt-oss 120B 128 экспертов на слой, а используются 4; эксперты занимают 97&nbsp;% файла размером 65&nbsp;GB, но на один токен читается лишь около 5 миллиардов параметров.</p>
+<p>Поэтому лучше делить модель не целыми слоями. Всё, что нужно каждому токену (attention, общие эксперты, роутер, KV-кэш), остаётся на GPU, а тензоры экспертов переезжают в RAM, где читаются только несколько выбранных экспертов. В llama.cpp для этого есть <code>--cpu-moe</code> (все эксперты в RAM) или <code>--n-cpu-moe N</code> (эксперты первых N слоёв в RAM, остальное на GPU), а также старый вариант <code>-ot "\.ffn_.*_exps\.=CPU"</code>. На карте с 24&nbsp;GB и 64&nbsp;GB DDR5 скорость gpt-oss 120B оценивается примерно в <strong>27–41&nbsp;токенов/с</strong> с <code>-ngl all --n-cpu-moe 25</code> против 14–24&nbsp;токенов/с при делении целыми слоями. Ollama делит только целыми слоями.</p>
+<h2>Когда модель не помещается в RAM</h2>
+<p>По умолчанию llama.cpp отображает файл GGUF в память (mmap). Веса, которые не поместились в RAM, не теряются: операционная система снова читает их из файла, когда они нужны, и вытесняет другие, чтобы освободить место. Это работает, но теперь каждый токен ждёт диск. Для DeepSeek-R1 671B (404&nbsp;GB) с GPU на 24&nbsp;GB и 128&nbsp;GB RAM на диске остаётся около 230&nbsp;GiB: оценка — 0,04–0,06&nbsp;токенов/с на SATA SSD и 0,19–0,62&nbsp;токенов/с на NVMe. Годится для пакетной обработки, но не для чата.</p>
+<p>Swap — это другое: в нём хранится память, не связанная с файлом, например KV-кэш, буферы вычислений или веса, загруженные без mmap (<code>--load-mode none</code>, некоторые конфигурации Windows). Калькулятор предлагает размер swap, покрывающий всё переполнение, чтобы система не завершила процесс, и предупреждает, если даже KV-кэш окажется в swap.</p>
+<h2>Формула</h2>
+<p>Токенов в секунду ≈ 1 / Σ (байты, читаемые на токен с уровня ÷ эффективная пропускная способность этого уровня), сумма по GPU, RAM и диску. Байты на токен — это веса вне экспертов, плюс веса экспертов × (используемые эксперты ÷ всего экспертов), плюс KV-кэш до текущей длины контекста. Эффективная пропускная способность — паспортное значение × 55–80&nbsp;% для GPU и 50–75&nbsp;% для RAM; для дисков диапазон от 1,5 до 5&nbsp;GB/s (NVMe), от 0,3 до 0,5 (SATA SSD) и от 0,05 до 0,15 (жёсткий диск). Нижняя граница диапазона соответствует полному контексту, верхняя — пустому.</p>
+<p>Размеры тензоров взяты из настоящих заголовков GGUF файлов библиотеки Ollama (число слоёв, эксперты, форма attention, слои со скользящим окном, рекуррентное состояние), поэтому объёмы памяти для этих файлов точные. Буферы вычислений оценены. Скорость — это оценка: она не учитывает обработку промпта, передачу по PCIe, NUMA и ограничения CPU, так что воспринимайте её как порядок величины.</p>
+<h2>Частые вопросы</h2>
+
+<h3>Можно ли запустить модель больше моей VRAM?</h3>
+<p>Да. llama.cpp и Ollama держат часть модели в VRAM, а остальное выполняют на CPU из оперативной памяти. Скорость падает, потому что RAM в 10–20 раз медленнее VRAM, но модель mixture of experts вроде gpt-oss 120B всё равно выдаёт около 27–41 токенов/с на карте с 24 GB и 64 GB DDR5, если в RAM вынести только её экспертов.</p>
+<h3>Можно ли запустить модель больше моей RAM?</h3>
+<p>Да, с диска и медленно. llama.cpp отображает файл модели в память, поэтому часть, которая не помещается в RAM, перечитывается с SSD на каждом токене. Для DeepSeek-R1 671B со 128 GB RAM и NVMe SSD оценка — 0,19–0,62 токенов/с. Swap нужен только для памяти, не связанной с файлом; калькулятор подскажет, сколько добавить.</p>
+<h3>Чем -ngl отличается от --n-cpu-moe?</h3>
+<p>-ngl задаёт, сколько целых слоёв находится на GPU. --n-cpu-moe N держит в RAM веса экспертов первых N слоёв, а их attention остаётся на GPU. Для MoE-моделей -ngl all вместе с --n-cpu-moe обычно намного быстрее, чем меньший -ngl, потому что каждый токен использует веса attention, но лишь нескольких экспертов.</p>
+<h3>Помогает ли квантованный KV-кэш?</h3>
+<p>Он уменьшает KV-кэш вдвое (q8_0) или вчетверо (q4_0), освобождая место для дополнительных слоёв на GPU. Для Qwen3 32B с контекстом 32K на карте с 24 GB кэш f16 занимает 8,0 GiB, а q8_0 — 4,3 GiB, и оценка растёт с 7–15 до 19–35 токенов/с. Нужен flash attention; q8_0 почти без потерь, q4_0 сильнее снижает качество.</p>
+<h3>Насколько точна оценка токенов/с?</h3>
+<p>Это модель на основе пропускной способности, а не бенчмарк: для скорости генерации она обычно ошибается не больше чем в два раза. Она не учитывает обработку промпта, пакетную работу с несколькими пользователями, системы, упирающиеся в PCIe, и процессоры, слишком медленные, чтобы использовать пропускную способность своей RAM. Объёмы памяти для моделей из каталога взяты из настоящих файлов GGUF и гораздо точнее.</p>
+<h3>Есть ли версия для командной строки?</h3>
+<p>Да: offload.py, один файл на Python без зависимостей. Он делает тот же расчёт, определяет вашу GPU, RAM и диск, разбирает файл GGUF, чтобы взять точные размеры тензоров, и может создать файл подкачки в Linux после подтверждения.</p>
+  </article>
+</main>
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p>Каталог моделей обновлён 2026-12-08. <a href="https://github.com/acl-cloud/llm-vram-offload">Исходный код и CLI на GitHub (MIT)</a></p>
+    <p><a href="https://aclclouds.com/ru/vps/llm?utm_source=github&utm_campaign=llm-vram-offload">Не хватает железа? LLM-серверы ACLClouds</a></p>
+  </div>
+</footer>
+</body>
+</html>

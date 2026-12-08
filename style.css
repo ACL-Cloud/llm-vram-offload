@@ -88,6 +88,19 @@ code { font-family: var(--mono); font-size: 0.9em; }
 .top-nav { display: flex; gap: 18px; font-size: 15px; }
 .top-nav a { color: var(--ink-2); text-decoration: none; padding: 6px 0; }
 .top-nav a:hover { color: var(--ink); }
+.lang-menu { position: relative; }
+.lang-menu summary { cursor: pointer; color: var(--ink-2); padding: 6px 0; list-style: none; }
+.lang-menu summary::-webkit-details-marker { display: none; }
+.lang-menu summary::after { content: " ▾"; font-size: 12px; }
+.lang-menu summary:hover, .lang-menu[open] summary { color: var(--ink); }
+.lang-menu ul {
+  position: absolute; right: 0; top: 100%; z-index: 10; margin: 4px 0 0; padding: 6px 0; list-style: none;
+  min-width: 150px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+.lang-menu li a { display: block; padding: 8px 14px; }
+.lang-menu li a:hover { background: var(--bg); }
+.lang-menu a[aria-current="page"] { color: var(--ink); font-weight: 600; }
 
 .intro { padding: 28px 0 20px; max-width: 760px; }
 h1 { font-size: clamp(26px, 4vw, 34px); line-height: 1.2; margin: 0 0 10px; letter-spacing: -0.01em; }

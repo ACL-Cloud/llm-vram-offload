@@ -3,15 +3,15 @@ import {
   GIB, plan, customSpec, llamaArgs, otEquivalent, ollamaNumGpu, ollamaModelfile,
   linuxSwapCommands, windowsPagefilePs,
 } from './calc.js';
-import { t as tr } from './i18n.js';
+import { STRINGS, t as tr } from './i18n.js';
 import { DEFAULT_STATE, encodeState, decodeState } from './state.js';
 
-const lang = document.documentElement.lang === 'fr' ? 'fr' : 'en';
+const lang = STRINGS[document.documentElement.lang] ? document.documentElement.lang : 'en';
 const t = (k, v) => tr(lang, k, v);
 const $ = (id) => document.getElementById(id);
 const nf1 = new Intl.NumberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const nf0 = new Intl.NumberFormat(lang, { maximumFractionDigits: 0 });
-const gib = (b) => `${nf1.format(b / GIB)} ${lang === 'fr' ? 'Gio' : 'GiB'}`;
+const gib = (b) => `${nf1.format(b / GIB)} ${t('unit_gib')}`;
 const tps = (x) => {
   const d = x >= 10 ? 0 : x >= 1 ? 1 : x >= 0.1 ? 2 : 3;
   return new Intl.NumberFormat(lang, { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
@@ -150,12 +150,12 @@ function render() {
   // model info
   const info = [
     spec.arch,
-    `${nf1.format(spec.params_b)}B ${lang === 'fr' ? 'paramètres' : 'params'}${spec.moe ? `, ${nf1.format(spec.active_b)}B ${lang === 'fr' ? 'actifs' : 'active'}` : ''}`,
+    `${nf1.format(spec.params_b)}B ${t('info_params')}${spec.moe ? `, ${nf1.format(spec.active_b)}B ${t('info_active')}` : ''}`,
     spec.quant,
     `${nf1.format(spec.file_bytes / 1e9)} GB`,
-    `${L} ${lang === 'fr' ? 'couches' : 'layers'}`,
+    `${L} ${t('info_layers')}`,
   ];
-  if (spec.moe) info.push(`${spec.moe.experts} experts, ${spec.moe.used} ${lang === 'fr' ? 'par token' : 'per token'}`);
+  if (spec.moe) info.push(`${spec.moe.experts} ${t('info_experts')}, ${spec.moe.used} ${t('info_per_token')}`);
   $('model-info').textContent = info.join(' · ');
 
   // verdict
@@ -245,7 +245,7 @@ function render() {
     [t('fig_numgpu'), String(hw.gpus === 0 ? 0 : ollamaNumGpu(spec, r))],
     [t('fig_weights'), gib(r.weights_bytes)],
     [t('fig_kv'), gib(r.kv_bytes)],
-    [t('fig_swap'), r.swap_suggest_gib ? `${r.swap_suggest_gib} ${lang === 'fr' ? 'Gio' : 'GiB'}` : t('fig_none')],
+    [t('fig_swap'), r.swap_suggest_gib ? `${r.swap_suggest_gib} ${t('unit_gib')}` : t('fig_none')],
   ];
   $('figures').innerHTML = figs.map(([k, val]) => `<div><dt>${esc(k)}</dt><dd class="num">${esc(val)}</dd></div>`).join('');
 

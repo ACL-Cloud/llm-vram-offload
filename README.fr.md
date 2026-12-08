@@ -4,7 +4,7 @@ Faites tourner un LLM local plus gros que votre VRAM, voire plus gros que votre 
 
 **Calculateur en ligne : https://acl-cloud.github.io/llm-vram-offload/fr/** ([English](https://acl-cloud.github.io/llm-vram-offload/))
 
-[English](README.md)
+[English](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Italiano](README.it.md) · [Português](README.pt.md) · [Русский](README.ru.md)
 
 ![Calculateur : gpt-oss 120B avec un GPU de 24 Go et 64 Go de RAM](docs/screenshot.png)
 

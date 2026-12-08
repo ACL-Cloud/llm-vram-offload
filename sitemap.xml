@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://acl-cloud.github.io/llm-vram-offload/</loc>
+    <lastmod>2026-12-08</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acl-cloud.github.io/llm-vram-offload/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://acl-cloud.github.io/llm-vram-offload/fr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acl-cloud.github.io/llm-vram-offload/"/>
+  </url>
+  <url>
+    <loc>https://acl-cloud.github.io/llm-vram-offload/fr/</loc>
+    <lastmod>2026-12-08</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acl-cloud.github.io/llm-vram-offload/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://acl-cloud.github.io/llm-vram-offload/fr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acl-cloud.github.io/llm-vram-offload/"/>
+  </url>
+</urlset>

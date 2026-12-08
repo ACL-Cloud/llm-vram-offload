@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculateur de déchargement VRAM pour LLM : GPU, RAM et disque</title>
+<meta name="description" content="Faites tourner un LLM local plus gros que votre VRAM. Répartition GPU / RAM / disque, réglages llama.cpp (-ngl, --n-cpu-moe) et Ollama, taille de swap et vitesse estimée en tokens/s.">
+<link rel="canonical" href="https://acl-cloud.github.io/llm-vram-offload/fr/">
+<link rel="alternate" hreflang="en" href="https://acl-cloud.github.io/llm-vram-offload/">
+<link rel="alternate" hreflang="fr" href="https://acl-cloud.github.io/llm-vram-offload/fr/">
+<link rel="alternate" hreflang="x-default" href="https://acl-cloud.github.io/llm-vram-offload/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Calculateur de déchargement VRAM pour LLM">
+<meta property="og:description" content="Faites tourner un LLM local plus gros que votre VRAM. Répartition GPU / RAM / disque, réglages llama.cpp (-ngl, --n-cpu-moe) et Ollama, taille de swap et vitesse estimée en tokens/s.">
+<meta property="og:url" content="https://acl-cloud.github.io/llm-vram-offload/fr/">
+<meta property="og:image" content="https://acl-cloud.github.io/llm-vram-offload/docs/screenshot.png">
+<meta property="og:locale" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='3' width='14' height='3' rx='1' fill='%23266ec4'/%3E%3Crect x='1' y='7' width='9' height='3' rx='1' fill='%23266ec4' opacity='.6'/%3E%3Crect x='1' y='11' width='5' height='3' rx='1' fill='%23266ec4' opacity='.35'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../style.css">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Calculateur de déchargement VRAM pour LLM","description":"Faites tourner un LLM local plus gros que votre VRAM. Répartition GPU / RAM / disque, réglages llama.cpp (-ngl, --n-cpu-moe) et Ollama, taille de swap et vitesse estimée en tokens/s.","url":"https://acl-cloud.github.io/llm-vram-offload/fr/","inLanguage":"fr","applicationCategory":"DeveloperApplication","operatingSystem":"Web browser, Linux, macOS, Windows","license":"https://opensource.org/licenses/MIT","codeRepository":"https://github.com/acl-cloud/llm-vram-offload","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"publisher":{"@type":"Organization","name":"ACLClouds","url":"https://aclclouds.com/"},"dateModified":"2026-12-08"},{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"fr","mainEntity":[{"@type":"Question","name":"Peut-on faire tourner un modèle plus gros que sa VRAM ?","acceptedAnswer":{"@type":"Answer","text":"Oui. llama.cpp et Ollama gardent une partie du modèle en VRAM et exécutent le reste depuis la RAM sur le processeur. La vitesse baisse car la RAM est 10 à 20 fois plus lente que la VRAM, mais un modèle MoE comme gpt-oss 120B atteint encore environ 27–41 tokens/s avec une carte de 24 Go et 64 Go de DDR5 quand seuls ses experts passent en RAM."}},{"@type":"Question","name":"Peut-on faire tourner un modèle plus gros que sa RAM ?","acceptedAnswer":{"@type":"Answer","text":"Oui, depuis le disque, lentement. llama.cpp projette le fichier du modèle en mémoire : la partie qui ne tient pas en RAM est relue sur le SSD à chaque token. DeepSeek-R1 671B avec 128 Go de RAM et un SSD NVMe est estimé à 0,19–0,62 tokens/s. Le swap ne sert que pour la mémoire qui n’est pas adossée à un fichier ; le calculateur indique combien en ajouter."}},{"@type":"Question","name":"Quelle différence entre -ngl et --n-cpu-moe ?","acceptedAnswer":{"@type":"Answer","text":"-ngl fixe combien de couches entières sont sur le GPU. --n-cpu-moe N garde en RAM les poids d’experts des N premières couches, tandis que leur attention reste sur le GPU. Pour un modèle MoE, -ngl all avec --n-cpu-moe est en général bien plus rapide qu’un -ngl plus bas, car chaque token utilise l’attention mais seulement quelques experts."}},{"@type":"Question","name":"Un cache KV quantifié aide-t-il ?","acceptedAnswer":{"@type":"Answer","text":"Il divise le cache KV par deux (q8_0) ou par quatre (q4_0), ce qui libère de la place pour plus de couches sur le GPU. Pour Qwen3 32B avec 32K de contexte sur une carte de 24 Go, le cache f16 prend 8,0 Gio et le cache q8_0 4,3 Gio, ce qui fait passer l’estimation de 7–15 à 19–35 tokens/s. Il faut flash attention ; q8_0 est presque sans perte, q4_0 coûte davantage en qualité."}},{"@type":"Question","name":"Quelle est la précision de l’estimation en tokens/s ?","acceptedAnswer":{"@type":"Answer","text":"C’est un modèle de bande passante, pas une mesure : en général à un facteur deux près pour la génération. Il ne couvre pas le traitement du prompt, le traitement par lots multi-utilisateurs, les configurations limitées par le PCIe ni les processeurs trop lents pour exploiter leur bande passante RAM. Les tailles mémoire des modèles du catalogue viennent des vrais fichiers GGUF et sont bien plus précises."}},{"@type":"Question","name":"Existe-t-il une version en ligne de commande ?","acceptedAnswer":{"@type":"Answer","text":"Oui : offload.py, un seul fichier Python sans dépendance. Il fait le même calcul, lit votre GPU, votre RAM et votre disque, analyse un fichier GGUF pour utiliser la taille exacte de ses tenseurs, et peut créer un fichier d’échange Linux après confirmation."}}]}]</script>
+<script type="module" src="../src/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="./">llm-vram-offload</a>
+    <nav class="top-nav"><a href="../" hreflang="en" lang="en">English</a><a href="https://github.com/acl-cloud/llm-vram-offload">GitHub</a></nav>
+  </div>
+</header>
+<main class="wrap">
+  <section class="intro">
+    <h1>Calculateur de déchargement VRAM pour LLM</h1>
+    <p class="lead">Faites tourner un modèle plus gros que votre carte graphique, voire plus gros que votre RAM. Choisissez un modèle et votre machine : vous obtenez la répartition entre VRAM, RAM et disque, les réglages llama.cpp et Ollama, le swap à ajouter et une estimation honnête de la vitesse.</p>
+  </section>
+  <div class="tool">
+    <form id="calc" class="panel inputs" novalidate>
+      <fieldset>
+        <legend>Modèle</legend>
+        <div class="field"><label for="f-model">Modèle</label><select id="f-model"></select></div>
+        <p id="model-info" class="hint num"></p>
+        <div id="custom-fields" class="grid2" hidden>
+          <div class="field"><label for="f-cp">Paramètres au total (milliards)</label><input id="f-cp" type="number" inputmode="decimal" min="0.1" max="5000" step="any" required></div>
+          <div class="field"><label for="f-ca">Paramètres actifs (milliards, MoE)</label><input id="f-ca" type="number" inputmode="decimal" min="0" max="5000" step="any" required></div>
+          <div class="field"><label for="f-cq">Quantification</label><select id="f-cq"></select></div>
+          <div class="field"><label for="f-cl">Couches</label><input id="f-cl" type="number" inputmode="decimal" min="1" max="512" step="1" required></div>
+          <div class="field"><label for="f-ce">Experts</label><input id="f-ce" type="number" inputmode="decimal" min="0" max="1024" step="1" required></div>
+          <div class="field"><label for="f-cu">Experts par token</label><input id="f-cu" type="number" inputmode="decimal" min="0" max="64" step="1" required></div>
+          <div class="field"><label for="f-ckh">Têtes KV</label><input id="f-ckh" type="number" inputmode="decimal" min="1" max="256" step="1" required></div>
+          <div class="field"><label for="f-chd">Dimension de tête</label><input id="f-chd" type="number" inputmode="decimal" min="1" max="1024" step="1" required></div>
+          <p class="hint span2">Tailles estimées à partir du nombre de paramètres. Pour des chiffres exacts, lancez offload.py gguf-info sur le fichier.</p>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Machine</legend>
+        <div class="field"><label for="f-gpu">Carte graphique</label><select id="f-gpu"></select></div>
+        <div id="gpu-extra" class="grid3">
+          <div class="field"><label for="f-vram">VRAM par GPU (Gio)</label><input id="f-vram" type="number" inputmode="decimal" min="0" max="1024" step="any" required></div>
+          <div class="field"><label for="f-gpus">Nombre de GPU</label><input id="f-gpus" type="number" inputmode="decimal" min="1" max="16" step="1" required></div>
+          <div class="field"><label for="f-gpubw">Bande passante GPU (Go/s)</label><input id="f-gpubw" type="number" inputmode="decimal" min="1" max="20000" step="any" required></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label for="f-ram">RAM (Gio)</label><input id="f-ram" type="number" inputmode="decimal" min="1" max="16384" step="any" required></div>
+          <div class="field"><label for="f-reserve">Laissé au système (Gio)</label><input id="f-reserve" type="number" inputmode="decimal" min="0" max="1024" step="any" required></div>
+        </div>
+        <div class="field"><label for="f-ramtype">Type de RAM</label><select id="f-ramtype"></select></div>
+        <div class="grid2">
+          <div class="field"><label for="f-disk">Disque libre (Gio)</label><input id="f-disk" type="number" inputmode="decimal" min="0" max="1000000" step="any" required></div>
+          <div class="field"><label for="f-disktype">Disque</label><select id="f-disktype"><option value="nvme">SSD NVMe</option><option value="sata">SSD SATA</option><option value="hdd">Disque dur (HDD)</option></select></div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Exécution</legend>
+        <div class="field"><label for="f-ctx">Longueur de contexte (tokens)</label><input id="f-ctx" type="number" inputmode="numeric" min="256" max="1048576" step="256" list="ctx-list" required><datalist id="ctx-list"><option value="2048"></option><option value="4096"></option><option value="8192"></option><option value="16384"></option><option value="32768"></option><option value="65536"></option><option value="131072"></option><option value="262144"></option></datalist></div>
+        <div class="field"><span class="label" id="kv-label">Type du cache KV</span>
+          <div class="seg-control" role="radiogroup" aria-labelledby="kv-label">
+            <label><input type="radio" name="kv" value="f16"><span>f16</span></label>
+            <label><input type="radio" name="kv" value="q8_0"><span>q8_0</span></label>
+            <label><input type="radio" name="kv" value="q4_0"><span>q4_0</span></label>
+          </div>
+        </div>
+      </fieldset>
+    </form>
+    <section class="panel results" aria-labelledby="results-title" aria-live="polite">
+      <h2 id="results-title" class="visually-hidden">Résultat</h2>
+      <p id="verdict" class="verdict" data-tone="ok">…</p>
+      <p class="speed-label">Vitesse de génération estimée</p>
+      <p id="speed" class="speed num"></p>
+      <p id="strategy" class="strategy"></p>
+      <p id="ollama-compare" class="hint" hidden></p>
+      <div id="bars" class="bars"></div>
+      <ul class="legend" aria-hidden="true">
+        <li><span class="swatch seg-weights"></span>Poids</li>
+        <li><span class="swatch seg-kv"></span>Cache KV</li>
+        <li><span class="swatch seg-compute"></span>Tampons de calcul</li>
+        <li><span class="swatch seg-reserve"></span>Réservé</li>
+        <li id="legend-swap"><span class="swatch seg-swap"></span>Fichier d’échange</li>
+      </ul>
+      <details class="table-view"><summary>Voir les chiffres en tableau</summary>
+        <table><thead><tr><th>Partie</th><th>Où</th><th class="num">Taille</th></tr></thead><tbody id="table-body"></tbody></table>
+      </details>
+      <dl id="figures" class="figures"></dl>
+      <ul id="warnings" class="warnings" hidden></ul>
+      <p class="hint">Estimation à partir de la bande passante mémoire, pas une mesure. Bas de la fourchette : contexte plein, efficacité prudente. Le traitement du prompt n’est pas compris.</p>
+      <button type="button" id="share" class="btn">Copier le lien de cette configuration</button>
+    </section>
+  </div>
+  <section class="panel commands" aria-labelledby="cmds-title">
+    <h2 id="cmds-title">Commandes</h2>
+    <div class="tabs" role="tablist" aria-labelledby="cmds-title">
+      <button type="button" role="tab" id="t-llama" aria-controls="cmd-llama" aria-selected="true">llama.cpp</button>
+      <button type="button" role="tab" id="t-ollama" aria-controls="cmd-ollama" aria-selected="false" tabindex="-1">Ollama</button>
+      <button type="button" role="tab" id="t-linux" aria-controls="cmd-linux" aria-selected="false" tabindex="-1">Swap : Linux</button>
+      <button type="button" role="tab" id="t-windows" aria-controls="cmd-windows" aria-selected="false" tabindex="-1">Swap : Windows</button>
+      <button type="button" role="tab" id="t-macos" aria-controls="cmd-macos" aria-selected="false" tabindex="-1">Swap : macOS</button>
+    </div>
+    <div id="cmd-llama" role="tabpanel" aria-labelledby="t-llama" tabindex="0"></div>
+    <div id="cmd-ollama" role="tabpanel" aria-labelledby="t-ollama" tabindex="0" hidden></div>
+    <div id="cmd-linux" role="tabpanel" aria-labelledby="t-linux" tabindex="0" hidden></div>
+    <div id="cmd-windows" role="tabpanel" aria-labelledby="t-windows" tabindex="0" hidden></div>
+    <div id="cmd-macos" role="tabpanel" aria-labelledby="t-macos" tabindex="0" hidden></div>
+  </section>
+  <article class="article">
+
+<h2>Comment fonctionne le déchargement</h2>
+<p>Un transformer est une pile de couches identiques. Pour produire un token, le moteur lit une fois chaque poids de chaque couche, plus le cache KV (la mémoire d’attention de la conversation). La génération est donc limitée par la <strong>bande passante mémoire</strong>, pas par le calcul : chaque token coûte à peu près « octets de poids lus » divisés par « octets par seconde que la mémoire fournit ».</p>
+<p>llama.cpp et Ollama peuvent garder une partie des couches en VRAM et exécuter le reste sur le processeur, depuis la RAM. Dans llama.cpp, le nombre de couches sur le GPU est <code>-ngl</code> (<code>--n-gpu-layers</code>) ; la couche de sortie compte pour une, donc un modèle de 36 couches est entièrement sur le GPU avec <code>-ngl 37</code> ou <code>-ngl all</code>. Dans Ollama, c’est le paramètre <code>num_gpu</code>. Les couches s’exécutent l’une après l’autre, c’est donc la mémoire la plus lente qui domine : un GPU lit à 300 à 1 800 Go/s, la DDR5 double canal à environ 90 Go/s, un SSD NVMe à 3 à 7 Go/s au mieux.</p>
+<h2>Pourquoi les modèles MoE se déchargent si bien</h2>
+<p>Dans un modèle « mixture of experts », l’essentiel des poids est dans des « experts », et chaque token n’en utilise que quelques-uns. gpt-oss 120B a 128 experts par couche et en utilise 4 ; ses experts représentent 97&nbsp;% du fichier de 65&nbsp;Go, mais un token ne lit qu’environ 5 milliards de paramètres.</p>
+<p>La meilleure répartition ne se fait donc pas par couches entières. On garde sur le GPU tout ce que chaque token utilise (attention, experts partagés, routeur, cache KV) et on place les tenseurs d’experts en RAM, où seuls les quelques experts choisis sont lus. llama.cpp le fait avec <code>--cpu-moe</code> (tous les experts en RAM) ou <code>--n-cpu-moe N</code> (experts des N premières couches en RAM, le reste sur le GPU), ou avec l’ancienne option <code>-ot "\.ffn_.*_exps\.=CPU"</code>. Avec une carte de 24&nbsp;Go et 64&nbsp;Go de DDR5, gpt-oss 120B est estimé à environ <strong>27–41&nbsp;tokens/s</strong> avec <code>-ngl all --n-cpu-moe 25</code>, contre 14–24&nbsp;tokens/s en découpant par couches entières. Ollama ne découpe que des couches entières.</p>
+<h2>Quand le modèle ne tient pas en RAM</h2>
+<p>Par défaut, llama.cpp projette le fichier GGUF en mémoire (mmap). Les poids qui ne tiennent pas en RAM ne sont pas perdus : le système les relit dans le fichier quand il en a besoin, et en évince d’autres pour faire de la place. Ça marche, mais chaque token attend le disque. Pour DeepSeek-R1 671B (404&nbsp;Go) avec un GPU de 24&nbsp;Go et 128&nbsp;Go de RAM, environ 230&nbsp;Gio restent sur le disque : l’estimation est de 0,04–0,06&nbsp;tokens/s sur un SSD SATA et 0,19–0,62&nbsp;tokens/s sur NVMe. Utilisable pour un traitement par lots, pas pour discuter.</p>
+<p>Le swap, c’est autre chose : il accueille la mémoire qui n’est pas adossée à un fichier, comme le cache KV, les tampons de calcul, ou des poids chargés sans mmap (<code>--load-mode none</code>, certaines configurations Windows). Le calculateur propose une taille de swap qui couvre tout le dépassement, pour que le système ne tue pas le processus, et prévient quand même le cache KV finirait dans le swap.</p>
+<h2>La formule</h2>
+<p>Tokens par seconde ≈ 1 / Σ (octets lus par token sur un niveau ÷ bande passante effective de ce niveau), sur le GPU, la RAM et le disque. Les octets lus par token sont les poids hors experts, plus les poids d’experts × (experts utilisés ÷ experts au total), plus le cache KV jusqu’au contexte courant. La bande passante effective est la valeur constructeur × 55 à 80&nbsp;% pour les GPU et 50 à 75&nbsp;% pour la RAM ; pour les disques, la fourchette est de 1,5 à 5&nbsp;Go/s (NVMe), 0,3 à 0,5 (SSD SATA) et 0,05 à 0,15 (disque dur). Le bas de la fourchette suppose un contexte plein, le haut un contexte vide.</p>
+<p>Les tailles des tenseurs viennent des vrais en-têtes GGUF des fichiers de la bibliothèque Ollama (nombre de couches, experts, forme de l’attention, couches à fenêtre glissante, état récurrent) : les chiffres de mémoire sont exacts pour ces fichiers. Les tampons de calcul sont estimés. La vitesse est une estimation : elle ignore le traitement du prompt, les transferts PCIe, le NUMA et les limites du processeur. Prenez-la comme un ordre de grandeur.</p>
+<h2>Questions fréquentes</h2>
+
+<h3>Peut-on faire tourner un modèle plus gros que sa VRAM ?</h3>
+<p>Oui. llama.cpp et Ollama gardent une partie du modèle en VRAM et exécutent le reste depuis la RAM sur le processeur. La vitesse baisse car la RAM est 10 à 20 fois plus lente que la VRAM, mais un modèle MoE comme gpt-oss 120B atteint encore environ 27–41 tokens/s avec une carte de 24 Go et 64 Go de DDR5 quand seuls ses experts passent en RAM.</p>
+<h3>Peut-on faire tourner un modèle plus gros que sa RAM ?</h3>
+<p>Oui, depuis le disque, lentement. llama.cpp projette le fichier du modèle en mémoire : la partie qui ne tient pas en RAM est relue sur le SSD à chaque token. DeepSeek-R1 671B avec 128 Go de RAM et un SSD NVMe est estimé à 0,19–0,62 tokens/s. Le swap ne sert que pour la mémoire qui n’est pas adossée à un fichier ; le calculateur indique combien en ajouter.</p>
+<h3>Quelle différence entre -ngl et --n-cpu-moe ?</h3>
+<p>-ngl fixe combien de couches entières sont sur le GPU. --n-cpu-moe N garde en RAM les poids d’experts des N premières couches, tandis que leur attention reste sur le GPU. Pour un modèle MoE, -ngl all avec --n-cpu-moe est en général bien plus rapide qu’un -ngl plus bas, car chaque token utilise l’attention mais seulement quelques experts.</p>
+<h3>Un cache KV quantifié aide-t-il ?</h3>
+<p>Il divise le cache KV par deux (q8_0) ou par quatre (q4_0), ce qui libère de la place pour plus de couches sur le GPU. Pour Qwen3 32B avec 32K de contexte sur une carte de 24 Go, le cache f16 prend 8,0 Gio et le cache q8_0 4,3 Gio, ce qui fait passer l’estimation de 7–15 à 19–35 tokens/s. Il faut flash attention ; q8_0 est presque sans perte, q4_0 coûte davantage en qualité.</p>
+<h3>Quelle est la précision de l’estimation en tokens/s ?</h3>
+<p>C’est un modèle de bande passante, pas une mesure : en général à un facteur deux près pour la génération. Il ne couvre pas le traitement du prompt, le traitement par lots multi-utilisateurs, les configurations limitées par le PCIe ni les processeurs trop lents pour exploiter leur bande passante RAM. Les tailles mémoire des modèles du catalogue viennent des vrais fichiers GGUF et sont bien plus précises.</p>
+<h3>Existe-t-il une version en ligne de commande ?</h3>
+<p>Oui : offload.py, un seul fichier Python sans dépendance. Il fait le même calcul, lit votre GPU, votre RAM et votre disque, analyse un fichier GGUF pour utiliser la taille exacte de ses tenseurs, et peut créer un fichier d’échange Linux après confirmation.</p>
+  </article>
+</main>
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p>Catalogue de modèles mis à jour le 2026-12-08. <a href="https://github.com/acl-cloud/llm-vram-offload">Code source et CLI sur GitHub (MIT)</a></p>
+    <p><a href="https://aclclouds.com/fr/vps/llm?utm_source=github&utm_campaign=llm-vram-offload">Pas assez de matériel ? Serveurs LLM ACLClouds</a></p>
+  </div>
+</footer>
+</body>
+</html>

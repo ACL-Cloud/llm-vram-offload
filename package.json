@@ -1,0 +1,18 @@
+{
+  "name": "llm-vram-offload",
+  "version": "1.0.0",
+  "description": "Run a local LLM bigger than your VRAM: GPU / RAM / disk split, llama.cpp and Ollama settings, swap size and a tokens/s estimate.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js && python3 -m unittest discover -s tests",
+    "test:js": "node --test tests/*.test.js",
+    "test:py": "python3 -m unittest discover -s tests",
+    "build": "node scripts/build-pages.mjs",
+    "vectors": "node scripts/make-vectors.mjs",
+    "catalogue": "python3 scripts/build-catalogue.py",
+    "serve": "python3 -m http.server 8080"
+  },
+  "engines": { "node": ">=20" }
+}

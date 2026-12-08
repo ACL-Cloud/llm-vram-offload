@@ -1,0 +1,201 @@
+{
+ "version": 1,
+ "gpu_margin_gib": 1.0,
+ "os_reserve_gib": 2.0,
+ "ubatch": 512,
+ "kv_bytes_per_elem": {
+  "f16": 2.0,
+  "q8_0": 1.0625,
+  "q4_0": 0.5625
+ },
+ "efficiency": {
+  "gpu": [
+   0.55,
+   0.8
+  ],
+  "ram": [
+   0.5,
+   0.75
+  ]
+ },
+ "disk_gbs": {
+  "nvme": [
+   1.5,
+   5.0
+  ],
+  "sata": [
+   0.3,
+   0.5
+  ],
+  "hdd": [
+   0.05,
+   0.15
+  ]
+ },
+ "ram_types": [
+  {
+   "id": "ddr4-2ch",
+   "label": "DDR4-3200, dual channel",
+   "gbs": 51.2
+  },
+  {
+   "id": "ddr5-2ch",
+   "label": "DDR5-5600, dual channel",
+   "gbs": 89.6
+  },
+  {
+   "id": "ddr5-6400-2ch",
+   "label": "DDR5-6400, dual channel",
+   "gbs": 102.4
+  },
+  {
+   "id": "ddr4-4ch",
+   "label": "DDR4-3200, quad channel",
+   "gbs": 102.4
+  },
+  {
+   "id": "ddr5-4ch",
+   "label": "DDR5-5600, quad channel",
+   "gbs": 179.2
+  },
+  {
+   "id": "ddr5-8ch",
+   "label": "DDR5-4800, 8 channels (server)",
+   "gbs": 307.2
+  },
+  {
+   "id": "ddr5-12ch",
+   "label": "DDR5-4800, 12 channels (server)",
+   "gbs": 460.8
+  }
+ ],
+ "gpus": [
+  {
+   "id": "rtx3060-12",
+   "label": "GeForce RTX 3060 12 GB",
+   "vram_gib": 12,
+   "gbs": 360
+  },
+  {
+   "id": "rtx3080-10",
+   "label": "GeForce RTX 3080 10 GB",
+   "vram_gib": 10,
+   "gbs": 760
+  },
+  {
+   "id": "rtx3090",
+   "label": "GeForce RTX 3090 24 GB",
+   "vram_gib": 24,
+   "gbs": 936
+  },
+  {
+   "id": "rtx4060",
+   "label": "GeForce RTX 4060 8 GB",
+   "vram_gib": 8,
+   "gbs": 272
+  },
+  {
+   "id": "rtx4060ti-16",
+   "label": "GeForce RTX 4060 Ti 16 GB",
+   "vram_gib": 16,
+   "gbs": 288
+  },
+  {
+   "id": "rtx4070",
+   "label": "GeForce RTX 4070 12 GB",
+   "vram_gib": 12,
+   "gbs": 504
+  },
+  {
+   "id": "rtx4070tis",
+   "label": "GeForce RTX 4070 Ti SUPER 16 GB",
+   "vram_gib": 16,
+   "gbs": 672
+  },
+  {
+   "id": "rtx4080",
+   "label": "GeForce RTX 4080 16 GB",
+   "vram_gib": 16,
+   "gbs": 717
+  },
+  {
+   "id": "rtx4090",
+   "label": "GeForce RTX 4090 24 GB",
+   "vram_gib": 24,
+   "gbs": 1008
+  },
+  {
+   "id": "rtx5060ti-16",
+   "label": "GeForce RTX 5060 Ti 16 GB",
+   "vram_gib": 16,
+   "gbs": 448
+  },
+  {
+   "id": "rtx5070",
+   "label": "GeForce RTX 5070 12 GB",
+   "vram_gib": 12,
+   "gbs": 672
+  },
+  {
+   "id": "rtx5070ti",
+   "label": "GeForce RTX 5070 Ti 16 GB",
+   "vram_gib": 16,
+   "gbs": 896
+  },
+  {
+   "id": "rtx5080",
+   "label": "GeForce RTX 5080 16 GB",
+   "vram_gib": 16,
+   "gbs": 960
+  },
+  {
+   "id": "rtx5090",
+   "label": "GeForce RTX 5090 32 GB",
+   "vram_gib": 32,
+   "gbs": 1792
+  },
+  {
+   "id": "rtxa6000",
+   "label": "RTX A6000 48 GB",
+   "vram_gib": 48,
+   "gbs": 768
+  },
+  {
+   "id": "rtx6000ada",
+   "label": "RTX 6000 Ada 48 GB",
+   "vram_gib": 48,
+   "gbs": 960
+  },
+  {
+   "id": "rtxpro6000",
+   "label": "RTX PRO 6000 Blackwell 96 GB",
+   "vram_gib": 96,
+   "gbs": 1792
+  },
+  {
+   "id": "rx7900xtx",
+   "label": "Radeon RX 7900 XTX 24 GB",
+   "vram_gib": 24,
+   "gbs": 960
+  },
+  {
+   "id": "rx9070xt",
+   "label": "Radeon RX 9070 XT 16 GB",
+   "vram_gib": 16,
+   "gbs": 640
+  }
+ ],
+ "quant_bpw": {
+  "Q2_K": 3.17,
+  "Q3_K_M": 4.0,
+  "Q4_0": 4.64,
+  "IQ4_XS": 4.25,
+  "MXFP4": 4.25,
+  "Q4_K_M": 4.9,
+  "Q5_K_M": 5.7,
+  "Q6_K": 6.57,
+  "Q8_0": 8.51,
+  "F16": 16.0,
+  "BF16": 16.0
+ }
+}
